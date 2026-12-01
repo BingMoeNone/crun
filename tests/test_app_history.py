@@ -97,14 +97,23 @@ def test_check_windows_terminal_in_wt(monkeypatch, capsys):
 
 
 def test_check_windows_terminal_in_conhost_fallback(monkeypatch, capsys):
-    """Exits with code 6 when VT enable fails (natural on Linux, old Windows)."""
+    """Exits with code 6 when VT enable fails (old Windows consoles)."""
+    import ctypes
     import platform as pt
     import pytest
+
+    from claude_run.__main__ import _check_windows_terminal
+
+    class _BrokenWindll:
+        def __getattr__(self, name):
+            raise RuntimeError("windll unavailable")
+
     monkeypatch.setattr(pt, "system", lambda: "Windows")
     monkeypatch.delenv("WT_SESSION", raising=False)
     monkeypatch.delenv("TERM_PROGRAM", raising=False)
-    # On Linux, ctypes.windll does not exist -> except -> exit(6)
-    from claude_run.__main__ import _check_windows_terminal
+    # Force the ctypes.windll lookup to fail on every platform so the
+    # fallback branch is exercised on Windows runners too.
+    monkeypatch.setattr(ctypes, "windll", _BrokenWindll(), raising=False)
     with pytest.raises(SystemExit) as exc_info:
         _check_windows_terminal()
     assert exc_info.value.code == 6

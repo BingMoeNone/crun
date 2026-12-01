@@ -12,7 +12,7 @@ def get_flags_path():
 
 def test_flags_json_valid():
     path = get_flags_path()
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         data = json.load(f)
     assert data["version"] == 1
     assert "flags" in data
@@ -21,7 +21,7 @@ def test_flags_json_valid():
 
 def test_flag_structure():
     path = get_flags_path()
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         data = json.load(f)
     for flag in data["flags"]:
         assert "flag" in flag
