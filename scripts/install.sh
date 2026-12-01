@@ -5,6 +5,10 @@ set -euo pipefail
 # One-command install:
 #   curl -fsSL https://raw.githubusercontent.com/BingMoeNone/crun/main/scripts/install.sh | bash
 #
+# Command-line options:
+#   -y, --yes             - skip confirmation prompts
+#   --version <version>   - version tag to install (default: latest)
+#
 # Environment variables:
 #   CRUN_REPO        - GitHub repo (default: BingMoeNone/crun)
 #   CRUN_VERSION     - version tag or "latest" (default: latest)
@@ -40,30 +44,60 @@ read_confirm() {
 
 # ── Parse args ─────────────────────────────────────────────────────────────────
 YES=false
-case "${1:-}" in
-  -h|--help)
-    echo "Usage: curl -fsSL <install-url> | bash"
-    echo ""
-    echo "Environment variables:"
-    echo "  CRUN_REPO         GitHub repo (default: BingMoeNone/crun)"
-    echo "  CRUN_VERSION      version tag or 'latest' (default: latest)"
-    echo "  CRUN_INSTALL_DIR  install path (default: /usr/local/bin or ~/.local/bin)"
-    echo "  DEBUG=1           enable verbose output"
-    echo ""
-    echo "Options:"
-    echo "  -y, --yes         skip confirmation prompts"
-    echo ""
-    echo "Examples:"
-    echo "  curl -fsSL ... | bash                                # latest"
-    echo "  curl -fsSL ... | bash -s -- -y                       # latest, no prompts"
-    echo "  CRUN_VERSION=v0.4.0 curl -fsSL ... | bash             # specific version"
-    echo "  DEBUG=1 curl -fsSL ... | bash                         # debug mode"
-    exit 0
-    ;;
-  -y|--yes)
-    YES=true
-    ;;
-esac
+VERSION_ARG=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help)
+      echo "Usage: curl -fsSL <install-url> | bash -s -- [options]"
+      echo ""
+      echo "Options:"
+      echo "  -y, --yes             skip confirmation prompts"
+      echo "  --version <version>   version tag to install (default: latest)"
+      echo ""
+      echo "Environment variables:"
+      echo "  CRUN_REPO         GitHub repo (default: BingMoeNone/crun)"
+      echo "  CRUN_VERSION      version tag or 'latest' (default: latest)"
+      echo "  CRUN_INSTALL_DIR  install path (default: /usr/local/bin or ~/.local/bin)"
+      echo "  DEBUG=1           enable verbose output"
+      echo ""
+      echo "Examples:"
+      echo "  curl -fsSL ... | bash                                # latest"
+      echo "  curl -fsSL ... | bash -s -- -y                       # latest, no prompts"
+      echo "  curl -fsSL ... | bash -s -- --version 0.7.11         # specific version"
+      echo "  curl -fsSL ... | bash -s -- --version=v0.7.11 -y     # specific version, no prompts"
+      echo "  CRUN_VERSION=v0.4.0 curl -fsSL ... | bash             # specific version via env"
+      echo "  DEBUG=1 curl -fsSL ... | bash                         # debug mode"
+      exit 0
+      ;;
+    -y|--yes)
+      YES=true
+      shift
+      ;;
+    --version)
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        err "--version requires a value (e.g. --version 0.7.11)"
+      fi
+      VERSION_ARG="$2"
+      shift 2
+      ;;
+    --version=*)
+      VERSION_ARG="${1#*=}"
+      if [[ -z "${VERSION_ARG}" ]]; then
+        err "--version requires a value (e.g. --version=0.7.11)"
+      fi
+      shift
+      ;;
+    *)
+      err "unknown option: $1 (use --help for usage)"
+      ;;
+  esac
+done
+
+# Normalize: CLI > env > default. Bare numeric versions get a 'v' prefix.
+VERSION="${VERSION_ARG:-${CRUN_VERSION:-latest}}"
+if [[ "${VERSION}" != "latest" && "${VERSION}" != v* ]]; then
+  VERSION="v${VERSION}"
+fi
 
 # ── Platform check ─────────────────────────────────────────────────────────────
 OS="$(uname -s)"
@@ -85,7 +119,6 @@ done
 
 # ── Banner ─────────────────────────────────────────────────────────────────────
 REPO="${CRUN_REPO:-BingMoeNone/crun}"
-VERSION="${CRUN_VERSION:-latest}"
 
 # Fetch the latest release tag from GitHub API (for version comparison).
 # Returns empty string on failure.

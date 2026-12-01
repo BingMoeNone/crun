@@ -12,6 +12,23 @@ def _mock_select(return_value):
 
 
 class TestRunWizard:
+    def test_prints_custom_banner_before_welcome(self, monkeypatch, capsys):
+        """定制版画幅在首次引导前输出。"""
+        responses = iter(["A", "zh"])
+
+        def mock_select(*args, **kwargs):
+            return _mock_select(next(responses))
+
+        monkeypatch.setattr("claude_run.wizard.questionary.select", mock_select)
+        monkeypatch.setattr("claude_run.wizard.save_preferences", lambda p: None)
+        monkeypatch.setattr("claude_run.wizard.CONFIG_DIR", mock.MagicMock())
+
+        run_wizard(Preferences())
+        out = capsys.readouterr().out
+
+        assert "LYH_private_customization" in out
+        assert out.index("LYH_private_customization") < out.index("欢迎使用 crun")
+
     def test_selects_both_options(self, monkeypatch):
         """When user selects both search mode and language, preferences are updated."""
         responses = iter(["B", "en"])

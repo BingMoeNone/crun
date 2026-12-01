@@ -4,7 +4,25 @@ import questionary
 from claude_run.config import Preferences, save_preferences, CONFIG_DIR, ConfigError
 
 
+_CUSTOM_BANNER = r"""
+ _      __   __  _   _
+| |     \ \ / / | | | |
+| |      \ V /  | |_| |
+| |___    | |   |  _  |
+|_____|   |_|   |_| |_|
+
+      LYH_private_customization
+""".strip("\n")
+
+
+def _print_custom_banner() -> None:
+    """定制版：在首次引导前打印 ASCII 画幅。"""
+    print(_CUSTOM_BANNER)
+    print()
+
+
 def run_wizard(prefs: Preferences) -> Preferences:
+    _print_custom_banner()
     print("欢迎使用 crun — 一个帮你选择 Claude CLI 启动参数的工具。\n")
 
     search_mode = questionary.select(

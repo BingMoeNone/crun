@@ -80,6 +80,9 @@ jobs:
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
+          # Custom edition: keep this release out of /releases/latest so
+          # mainline users are not prompted to upgrade.
+          prerelease: true
           files: |
             dist/crun-linux-amd64
             dist/crun-linux-amd64.sha256

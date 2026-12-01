@@ -9,6 +9,10 @@
   Or download and run manually:
     .\install.ps1
 
+.PARAMETERS
+  -y, --yes             skip confirmation prompts
+  --version <version>   version tag to install (default: latest)
+
 .ENVIRONMENT VARIABLES
   CRUN_REPO         - GitHub repo (default: BingMoeNone/crun)
   CRUN_VERSION      - version tag or "latest" (default: latest)
@@ -16,33 +20,56 @@
   DEBUG             - $true for verbose output
 #>
 
-param(
-  [string]$Arg1
-)
-
+# Parse arguments manually (no param block) so GNU-style options work when
+# the script is downloaded and run directly; `irm ... | iex` has no args.
 $YesMode = $false
+$VersionArg = ""
 
-# handle -h / --help / -y / --yes
-if ($Arg1 -eq '-h' -or $Arg1 -eq '--help') {
-  Write-Host @"
-Usage: irm <install-url> | iex
+$i = 0
+while ($i -lt $args.Count) {
+  $arg = [string]$args[$i]
+  switch -Regex ($arg) {
+    '^(-h|--help)$' {
+      Write-Host @"
+Usage: .\install.ps1 [options]
+
+Options:
+  -y, --yes             skip confirmation prompts
+  --version <version>   version tag to install (default: latest)
+
 Environment variables:
   CRUN_REPO          GitHub repo (default: BingMoeNone/crun)
   CRUN_VERSION       version tag or 'latest' (default: latest)
   CRUN_INSTALL_DIR   install path (default: `$env:LOCALAPPDATA\Programs\crun)
   `$env:DEBUG=`$true  enable verbose output
-Options:
-  -y, --yes           skip confirmation prompts
-Examples:
-  irm ... | iex                                     # latest
-  irm ... | iex -y                                  # latest, no prompts
-  `$env:CRUN_VERSION='v0.4.0'; irm ... | iex         # specific version
-"@
-  exit 0
-}
 
-if ($Arg1 -eq '-y' -or $Arg1 -eq '--yes') {
-  $YesMode = $true
+Examples:
+  .\install.ps1 --version 0.7.11
+  .\install.ps1 --version=v0.7.11 -y
+  `$env:CRUN_VERSION='v0.7.11'; irm ... | iex
+"@
+      exit 0
+    }
+    '^(-y|--yes)$' {
+      $YesMode = $true
+    }
+    '^--version=(.+)$' {
+      $VersionArg = $Matches[1]
+    }
+    '^--version$' {
+      if ($i + 1 -ge $args.Count) {
+        Write-Host "  ERROR: --version requires a value (e.g. --version 0.7.11)" -ForegroundColor Red
+        throw "Installation failed"
+      }
+      $i++
+      $VersionArg = [string]$args[$i]
+    }
+    default {
+      Write-Host "  ERROR: unknown option: $arg (use --help for usage)" -ForegroundColor Red
+      throw "Installation failed"
+    }
+  }
+  $i++
 }
 
 function Main {
@@ -117,7 +144,10 @@ $arch = if ([Environment]::Is64BitOperatingSystem) { "amd64" } else { err "64-bi
 
 # ── Banner ─────────────────────────────────────────────────────────────────
 [string]$Repo    = if ($env:CRUN_REPO)    { $env:CRUN_REPO }    else { "BingMoeNone/crun" }
-[string]$Version = if ($env:CRUN_VERSION) { $env:CRUN_VERSION } else { "latest" }
+[string]$Version = if ($VersionArg) { $VersionArg } elseif ($env:CRUN_VERSION) { $env:CRUN_VERSION } else { "latest" }
+if ($Version -ne "latest" -and -not $Version.StartsWith("v")) {
+  $Version = "v$Version"
+}
 
 Write-Host ""
 Write-Host "  crun installer · $Version · $arch"
